@@ -60,22 +60,8 @@ func main() {
 		&entity.RiwayatJabatan{},
 	)
 
-	// Kembalikan ke Kondisi Murni Masa Pemilihan (Opsi 1):
-	// Lepas tautan slot akun dan bersihkan anggota uji coba pelantikan agar murni hanya sebagai Kandidat Paslon PEMIRA
-	db.Exec("UPDATE anggota SET id_pengguna = NULL WHERE nim IN ('105223042', '105223025')")
-	db.Exec("DELETE FROM anggota WHERE nim IN ('105223042', '105223025')")
-	db.Model(&entity.Pengguna{}).
-		Where("nama_pengguna IN ('hmik.kahim.01', 'hmik.wakahim.01')").
-		Updates(map[string]interface{}{
-			"kode_aktivasi":         nil,
-			"kode_aktivasi_expired": nil,
-			"is_first_login":        false,
-		})
-
-	// Nonaktifkan kabinet uji coba pelantikan agar berstatus transisi PEMIRA
-	db.Model(&entity.Kabinet{}).Where("nama_kabinet ILIKE ?", "%kan bisa besok%").Update("is_aktif", false)
-
-	// Inisialisasi otomatis akun slot jabatan dengan password 'qwerqwer'
+	// Sinkronisasi Clean Slate (hanya berjalan bila penanda data uji coba masih ada) + inisialisasi aman akun slot
+	_ = seeder.SyncProductionCleanSlate(db)
 	_ = seeder.SeedAllRoleAccounts(db)
 	// _ = seeder.SeedSampleModul(db) // Ditiadakan agar modul tetap bersih untuk input manual pengurus
 
@@ -157,39 +143,12 @@ func main() {
 	// 4. Mendaftarkan Seluruh Endpoint API
 	routes.SetupRoutes(router, db)
 
-	// Endpoint Diagnostik Versi Live & Seeder On-Demand
+	// Endpoint Diagnostik Versi Live
 	router.GET("/version", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"app":     "HMIK CoreX Backend",
-			"version": "v17-pure-transition-state",
+			"version": "v18-rbac-clean-slate",
 			"time":    time.Now().UTC().Format(time.RFC3339),
-		})
-	})
-
-	router.GET("/api/v1/auth/debug-accounts", func(c *gin.Context) {
-		var users []struct {
-			IdPengguna   int64  `json:"id_pengguna"`
-			NamaPengguna string `json:"nama_pengguna"`
-			Email        string `json:"email"`
-			StatusAktif  bool   `json:"status_aktif"`
-		}
-		db.Table("pengguna").Select("id_pengguna, nama_pengguna, email, status_aktif").Order("id_pengguna desc").Limit(35).Scan(&users)
-		c.JSON(200, gin.H{
-			"total_accounts_sample": len(users),
-			"accounts":              users,
-		})
-	})
-
-	router.GET("/api/v1/auth/force-seed", func(c *gin.Context) {
-		err := seeder.SeedAllRoleAccounts(db)
-		if err != nil {
-			c.JSON(500, gin.H{"status": "error", "message": err.Error()})
-			return
-		}
-		c.JSON(200, gin.H{
-			"status":           "success",
-			"message":          "Seeder akun role berhasil dieksekusi secara live!",
-			"default_password": "qwerqwer",
 		})
 	})
 

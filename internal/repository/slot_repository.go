@@ -14,6 +14,7 @@ type SlotRepository interface {
 	FindSlotByID(idPengguna int64) (*entity.Pengguna, error)
 	FindBorrowerBySlotID(idPengguna int64) (*entity.Anggota, error)
 	FindSlotByAnggotaID(idAnggota int64) (*entity.Pengguna, error)
+	ResolveOrgMapping(username string, fullName string) SlotOrgMapping
 	AssignSlot(idPengguna int64, idAnggota int64, kodeAktivasi string, expiredAt time.Time) error
 	UnassignSlot(idPengguna int64, randomPasswordHash string) error
 	DemisionerMassal(randomPasswordHash string) (int64, int64, error)
@@ -28,6 +29,11 @@ type slotRepository struct {
 // NewSlotRepository menginisiasi repository slot akun baru
 func NewSlotRepository(db *gorm.DB) SlotRepository {
 	return &slotRepository{db: db}
+}
+
+// ResolveOrgMapping menyelesaikan pemetaan jabatan, departemen, dan divisi slot secara dinamis dari DB
+func (r *slotRepository) ResolveOrgMapping(username string, fullName string) SlotOrgMapping {
+	return ResolveSlotOrgMapping(r.db, username, fullName)
 }
 
 // FindAllSlots mengambil seluruh slot akun struktural beserta info peminjamnya
@@ -58,7 +64,7 @@ func (r *slotRepository) FindAllSlots() ([]entity.AccountSlotResponse, error) {
 
 	var responses []entity.AccountSlotResponse
 	for _, p := range penggunaList {
-		mapping := GetSlotOrgMapping(p.NamaPengguna, p.NamaLengkap)
+		mapping := r.ResolveOrgMapping(p.NamaPengguna, p.NamaLengkap)
 		resp := entity.AccountSlotResponse{
 			IdPengguna:          p.IdPengguna,
 			IdPeran:             p.IdPeran,
@@ -154,8 +160,8 @@ func (r *slotRepository) AssignSlot(idPengguna int64, idAnggota int64, kodeAktiv
 			return errors.New("anggota tersebut sudah terdaftar memegang slot akun lain")
 		}
 
-		// 3. Petakan jabatan, departemen, dan divisi dari akun slot
-		mapping := GetSlotOrgMapping(targetSlot.NamaPengguna, targetSlot.NamaLengkap)
+		// 3. Petakan jabatan, departemen, dan divisi dari akun slot secara dinamis dari DB
+		mapping := r.ResolveOrgMapping(targetSlot.NamaPengguna, targetSlot.NamaLengkap)
 
 		// 4. Update tabel anggota: tautkan id_pengguna, sinkronkan jabatan, departemen, divisi & pastikan status 'Pengurus'
 		updates := map[string]interface{}{

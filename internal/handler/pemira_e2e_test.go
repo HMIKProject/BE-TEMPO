@@ -45,17 +45,33 @@ func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	return router, db
 }
 
-func generateAdminTestToken() string {
+func generateAdminTestToken(db *gorm.DB) string {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
 		secret = "rahasia_untuk_local_development_saja"
 	}
 
+	var idPengguna int64 = 1
+	var idPeran int64 = 1
+	var tokenVersion = 1
+	var namaPengguna = "hmik.admin"
+	if db != nil {
+		var u entity.Pengguna
+		if err := db.Where("id_peran = ? AND status_aktif = ?", 1, true).Order("id_pengguna ASC").First(&u).Error; err == nil {
+			idPengguna = u.IdPengguna
+			tokenVersion = u.TokenVersion
+			namaPengguna = u.NamaPengguna
+		}
+	}
+
 	claims := jwt.MapClaims{
-		"id_pengguna": 1,
-		"id_peran":    1,
-		"role":        "admin",
-		"exp":         time.Now().Add(1 * time.Hour).Unix(),
+		"id_pengguna":   idPengguna,
+		"id_peran":      idPeran,
+		"nama_pengguna": namaPengguna,
+		"token_type":    "admin",
+		"token_version": tokenVersion,
+		"role":          "admin",
+		"exp":           time.Now().Add(1 * time.Hour).Unix(),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -269,7 +285,7 @@ func TestPemiraE2E_FullLifecycle(t *testing.T) {
 	})
 
 	// --- 8. Admin Metrik & Monitoring ---
-	adminToken := generateAdminTestToken()
+	adminToken := generateAdminTestToken(db)
 
 	t.Run("8. Admin Mengambil Ringkasan Statistik Pemilu", func(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodGet, "/api/v1/admin/pemira/stats", nil)
@@ -323,7 +339,7 @@ func TestPemiraE2E_FullLifecycle(t *testing.T) {
 
 func TestAdminPemiraCRUD_And_PelantikanMPIK(t *testing.T) {
 	router, db := setupTestRouter(t)
-	adminToken := generateAdminTestToken()
+	adminToken := generateAdminTestToken(db)
 
 	// 1. Create Paslon Baru
 	var newPaslonID int64

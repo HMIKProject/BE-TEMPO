@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
+	"time"
 
 	"github.com/HMIKProject/hmik-corex-backend/internal/entity"
 	"gorm.io/gorm"
@@ -131,11 +133,84 @@ func (r *dashboardRepository) GetVotingAktif(ctx context.Context) (*entity.CardD
 	}, nil
 }
 
+func (r *dashboardRepository) getRecentActivities(ctx context.Context) []entity.RecentActivityItem {
+	type actWithTime struct {
+		item entity.RecentActivityItem
+		t    time.Time
+	}
+	var all []actWithTime
+	if r.db == nil {
+		return []entity.RecentActivityItem{}
+	}
+
+	var moduls []entity.ModulPembelajaran
+	if err := r.db.WithContext(ctx).Order("dibuat_pada DESC").Limit(3).Find(&moduls).Error; err == nil {
+		for _, m := range moduls {
+			all = append(all, actWithTime{
+				item: entity.RecentActivityItem{
+					ID:        fmt.Sprintf("modul-%d", m.IDModul),
+					Type:      "modul",
+					Title:     "Modul Pembelajaran",
+					Subtitle:  m.Judul,
+					Timestamp: m.DibuatPada.UTC().Format(time.RFC3339),
+				},
+				t: m.DibuatPada,
+			})
+		}
+	}
+
+	var anggotas []entity.Anggota
+	if err := r.db.WithContext(ctx).Order("dibuat_pada DESC").Limit(3).Find(&anggotas).Error; err == nil {
+		for _, a := range anggotas {
+			all = append(all, actWithTime{
+				item: entity.RecentActivityItem{
+					ID:        fmt.Sprintf("anggota-%d", a.IdAnggota),
+					Type:      "anggota",
+					Title:     "Anggota Terdaftar",
+					Subtitle:  a.NamaLengkap,
+					Timestamp: a.DibuatPada.UTC().Format(time.RFC3339),
+				},
+				t: a.DibuatPada,
+			})
+		}
+	}
+
+	var prokers []entity.ProgramKerja
+	if err := r.db.WithContext(ctx).Order("dibuat_pada DESC").Limit(3).Find(&prokers).Error; err == nil {
+		for _, p := range prokers {
+			all = append(all, actWithTime{
+				item: entity.RecentActivityItem{
+					ID:        fmt.Sprintf("proker-%d", p.IdProker),
+					Type:      "proker",
+					Title:     "Program Kerja",
+					Subtitle:  p.NamaProker,
+					Timestamp: p.DibuatPada.UTC().Format(time.RFC3339),
+				},
+				t: p.DibuatPada,
+			})
+		}
+	}
+
+	sort.Slice(all, func(i, j int) bool {
+		return all[i].t.After(all[j].t)
+	})
+	limit := 4
+	if len(all) < limit {
+		limit = len(all)
+	}
+	res := make([]entity.RecentActivityItem, 0, limit)
+	for i := 0; i < limit; i++ {
+		res = append(res, all[i].item)
+	}
+	return res
+}
+
 func (r *dashboardRepository) GetDashboardStats(ctx context.Context) (*entity.DashboardStatsResponse, error) {
 	cardAnggota, _ := r.GetTotalAnggotaAktif(ctx)
 	cardModul, _ := r.GetTotalModul(ctx)
 	cardProker, _ := r.GetTotalProgramKerja(ctx)
 	cardVoting, _ := r.GetVotingAktif(ctx)
+	recent := r.getRecentActivities(ctx)
 
 	return &entity.DashboardStatsResponse{
 		TotalMahasiswaAktif: cardAnggota.Total,
@@ -166,5 +241,6 @@ func (r *dashboardRepository) GetDashboardStats(ctx context.Context) (*entity.Da
 		CardTotalModul:        *cardModul,
 		CardTotalProgramKerja: *cardProker,
 		CardVotingAktif:       *cardVoting,
+		RecentActivities:      recent,
 	}, nil
 }

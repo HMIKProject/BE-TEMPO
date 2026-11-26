@@ -84,7 +84,7 @@ func (u *adminBIAUsecase) CreateAnggota(req entity.CreateAnggotaRequest) (*entit
 			return nil, errors.New("slot akun tersebut sudah terpakai oleh pengurus lain: " + borrower.NamaLengkap)
 		}
 		slotPengguna = slot
-		mapping := repository.GetSlotOrgMapping(slot.NamaPengguna, slot.NamaLengkap)
+		mapping := u.slotRepo.ResolveOrgMapping(slot.NamaPengguna, slot.NamaLengkap)
 		req.Jabatan = mapping.Jabatan
 		req.IdDepartemen = mapping.IdDepartemen
 		req.IdDivisi = mapping.IdDivisi
@@ -152,7 +152,7 @@ func (u *adminBIAUsecase) UpdateAnggota(id int64, req entity.UpdateAnggotaReques
 		// Selaraskan jabatan & struktur dengan slot yang dipegang
 		slot, err := u.slotRepo.FindSlotByID(*req.IdPengguna)
 		if err == nil && slot != nil {
-			mapping := repository.GetSlotOrgMapping(slot.NamaPengguna, slot.NamaLengkap)
+			mapping := u.slotRepo.ResolveOrgMapping(slot.NamaPengguna, slot.NamaLengkap)
 			req.Jabatan = mapping.Jabatan
 			req.IdDepartemen = mapping.IdDepartemen
 			req.IdDivisi = mapping.IdDivisi

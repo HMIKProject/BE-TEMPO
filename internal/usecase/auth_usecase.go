@@ -103,6 +103,7 @@ func (u *authUsecase) Login(req entity.LoginRequest) (entity.LoginResponse, erro
 	return entity.LoginResponse{
 		Token:                 token,
 		IDPengguna:            pengguna.IdPengguna,
+		IdPeran:               pengguna.IdPeran,
 		NamaPengguna:          pengguna.NamaPengguna,
 		NamaLengkap:           displayName,
 		Email:                 pengguna.Email,
@@ -157,6 +158,7 @@ func (u *authUsecase) SetInitialPassword(req entity.SetInitialPasswordRequest) (
 	return entity.LoginResponse{
 		Token:                 token,
 		IDPengguna:            pengguna.IdPengguna,
+		IdPeran:               pengguna.IdPeran,
 		NamaPengguna:          pengguna.NamaPengguna,
 		NamaLengkap:           displayName,
 		Email:                 pengguna.Email,
@@ -204,6 +206,7 @@ func (u *authUsecase) GetMe(ctx context.Context, idPengguna int64) (*entity.User
 
 	return &entity.UserProfileResponse{
 		IDPengguna:   pengguna.IdPengguna,
+		IdPeran:      pengguna.IdPeran,
 		NamaPengguna: pengguna.NamaPengguna,
 		NamaLengkap:  displayName,
 		Email:        pengguna.Email,
@@ -220,6 +223,8 @@ func (u *authUsecase) generateJWT(p *entity.Pengguna) (string, error) {
 	claims := jwt.MapClaims{
 		"id_pengguna":   p.IdPengguna,
 		"id_peran":      p.IdPeran,
+		"nama_pengguna": p.NamaPengguna,
+		"token_type":    "admin",
 		"token_version": p.TokenVersion,
 		"exp":           time.Now().Add(24 * time.Hour).Unix(),
 	}

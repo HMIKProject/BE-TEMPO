@@ -46,7 +46,7 @@ func main() {
 	}
 
 	// 3. Reset slot akun struktural resmi ke state default (password: 'qwerqwer')
-	if err := seeder.SeedAllRoleAccounts(db); err != nil {
+	if err := seeder.ResetAllRolePasswords(db); err != nil {
 		log.Fatalf("Gagal reset slot accounts: %v", err)
 	}
 	db.Model(&entity.Pengguna{}).Where("1 = 1").Updates(map[string]interface{}{

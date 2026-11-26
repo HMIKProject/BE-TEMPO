@@ -121,9 +121,9 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 		v1.GET("/learning/modul/:id", middleware.LearningAccessMiddleware(), modulHandler.GetByID)
 		v1.GET("/learning/modul/:id/download", middleware.LearningAccessMiddleware(), modulHandler.Download)
 
-		// Jalur Rute Admin yang Dilindungi Middleware Token JWT (Standar Obsidian)
+		// Jalur Rute Admin yang Dilindungi Middleware Token JWT & Verifikasi DB (Standar Obsidian)
 		adminGroup := v1.Group("/admin")
-		adminGroup.Use(middleware.AuthMiddleware())
+		adminGroup.Use(middleware.AuthMiddleware(db))
 		{
 			// Profil Akun Pengguna Aktif (Sidebar & Header Admin)
 			adminGroup.GET("/me", authHandler.GetMe)
@@ -133,8 +133,9 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 				dashboardGroup.GET("/stats", dashboardHandler.GetDashboardStats)
 			}
 
-			// Pemira Monitoring & Management
+			// Pemira Monitoring & Management (Eksklusif BPH)
 			adminPemiraGroup := adminGroup.Group("/pemira")
+			adminPemiraGroup.Use(middleware.RequireBPH())
 			{
 				adminPemiraGroup.GET("/stats", pemiraHandler.GetElectionStats)
 				adminPemiraGroup.GET("/chart", pemiraHandler.GetElectionChart)
@@ -168,8 +169,9 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 			adminGroup.PUT("/anggota/:id", adminBIAHandler.UpdateAnggota)
 			adminGroup.DELETE("/anggota/:id", adminBIAHandler.DeleteAnggota)
 
-			// Slot Akun Pinjam Pakai
+			// Slot Akun Pinjam Pakai (Eksklusif BPH)
 			akunGroup := adminGroup.Group("/akun")
+			akunGroup.Use(middleware.RequireBPH())
 			{
 				akunGroup.GET("/slots", adminSlotHandler.GetAccountSlots)
 				akunGroup.POST("/assign", adminSlotHandler.AssignSlot)
@@ -179,13 +181,13 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 				akunGroup.PUT("/:id/role", adminSlotHandler.UpdateSlotRole)
 			}
 
-			// Struktur Organisasi & Departemen
+			// Struktur Organisasi & Departemen (Baca terbuka untuk dropdown Proker/BIA; Ubah eksklusif BPH)
 			adminGroup.GET("/organisasi", adminOrganisasiHandler.GetStrukturOrganisasi)
-			adminGroup.POST("/departemen", adminOrganisasiHandler.CreateDepartemen)
-			adminGroup.PUT("/departemen/:id", adminOrganisasiHandler.UpdateDepartemen)
-			adminGroup.DELETE("/departemen/:id", adminOrganisasiHandler.ArchiveDepartemen)
-			adminGroup.POST("/divisi", adminOrganisasiHandler.CreateDivisi)
-			adminGroup.PUT("/divisi/:id", adminOrganisasiHandler.UpdateDivisi)
+			adminGroup.POST("/departemen", middleware.RequireBPH(), adminOrganisasiHandler.CreateDepartemen)
+			adminGroup.PUT("/departemen/:id", middleware.RequireBPH(), adminOrganisasiHandler.UpdateDepartemen)
+			adminGroup.DELETE("/departemen/:id", middleware.RequireBPH(), adminOrganisasiHandler.ArchiveDepartemen)
+			adminGroup.POST("/divisi", middleware.RequireBPH(), adminOrganisasiHandler.CreateDivisi)
+			adminGroup.PUT("/divisi/:id", middleware.RequireBPH(), adminOrganisasiHandler.UpdateDivisi)
 
 			// Program Kerja Departemen & Divisi (Admin CMS)
 			prokerGroup := adminGroup.Group("/program-kerja")
@@ -197,8 +199,9 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 				prokerGroup.DELETE("/:id", prokerHandler.Delete)
 			}
 
-			// Modul Pembelajaran (Admin CMS CRUD & Upload - BP-03)
+			// Modul Pembelajaran (Eksklusif Academy UP & Super Admin)
 			modulGroup := adminGroup.Group("/modul")
+			modulGroup.Use(middleware.RequireModulAccess())
 			{
 				modulGroup.GET("", modulHandler.GetAll)
 				modulGroup.GET("/:id", modulHandler.GetByID)
@@ -212,11 +215,11 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 		}
 
 		// Rute upload terproteksi JWT (Backward Compatibility)
-		v1.POST("/upload", middleware.AuthMiddleware(), uploadHandler.UploadImage)
+		v1.POST("/upload", middleware.AuthMiddleware(db), uploadHandler.UploadImage)
 
 		// Rute Kompatibilitas Khusus Dashboard Admin (Terproteksi Middleware JWT)
 		dashboardAdminGroup := v1.Group("/dashboard-admin-halaman-utama")
-		dashboardAdminGroup.Use(middleware.AuthMiddleware())
+		dashboardAdminGroup.Use(middleware.AuthMiddleware(db))
 		{
 			dashboardAdminGroup.GET("/ringkasan", dashboardHandler.GetDashboardStats)
 			dashboardAdminGroup.GET("/total-anggota-aktif", dashboardHandler.GetTotalAnggotaAktif)
@@ -226,6 +229,6 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 		}
 
 		// Alias untuk fleksibilitas (Terproteksi Middleware JWT)
-		v1.GET("/dashboard", middleware.AuthMiddleware(), dashboardHandler.GetDashboardStats)
+		v1.GET("/dashboard", middleware.AuthMiddleware(db), dashboardHandler.GetDashboardStats)
 	}
 }

@@ -139,11 +139,13 @@ func (h *ModulHandler) Download(c *gin.Context) {
 		return
 	}
 
-	// 1. Jika URL Cloudinary, arahkan ke URL dengan flag fl_attachment
+	// 1. Jika URL Cloudinary, arahkan ke URL dengan flag fl_attachment bersih (tanpa nama berkarakter khusus penyebab HTTP 400)
 	if strings.Contains(modul.FileURL, "res.cloudinary.com") && strings.Contains(modul.FileURL, "/upload/") {
-		safeTitle := strings.ReplaceAll(modul.Judul, " ", "_")
-		safeTitle = strings.ReplaceAll(safeTitle, "/", "_")
-		downloadURL := strings.Replace(modul.FileURL, "/upload/", fmt.Sprintf("/upload/fl_attachment:%s/", safeTitle), 1)
+		if strings.Contains(modul.FileURL, "fl_attachment") {
+			c.Redirect(http.StatusFound, modul.FileURL)
+			return
+		}
+		downloadURL := strings.Replace(modul.FileURL, "/upload/", "/upload/fl_attachment/", 1)
 		c.Redirect(http.StatusFound, downloadURL)
 		return
 	}

@@ -25,6 +25,15 @@ type VotingStatItem struct {
 	Keterangan     string `json:"keterangan,omitempty"`
 }
 
+// RecentActivityItem merepresentasikan log aktivitas terbaru dari tabel database asli
+type RecentActivityItem struct {
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle"`
+	Timestamp string `json:"timestamp"`
+}
+
 // DashboardStatsResponse adalah DTO agregasi metrik untuk Halaman Utama Dashboard Admin (Gambar 2 UI)
 type DashboardStatsResponse struct {
 	TotalMahasiswaAktif int64          `json:"total_mahasiswa_aktif"`
@@ -37,10 +46,11 @@ type DashboardStatsResponse struct {
 	Voting              VotingStatItem `json:"voting"`
 
 	// Detail visual kartu spesifik
-	CardTotalAnggotaAktif CardDetail `json:"card_total_anggota_aktif"`
-	CardTotalModul        CardDetail `json:"card_total_modul"`
-	CardTotalProgramKerja CardDetail `json:"card_total_program_kerja"`
-	CardVotingAktif       CardDetail `json:"card_voting_aktif"`
+	CardTotalAnggotaAktif CardDetail           `json:"card_total_anggota_aktif"`
+	CardTotalModul        CardDetail           `json:"card_total_modul"`
+	CardTotalProgramKerja CardDetail           `json:"card_total_program_kerja"`
+	CardVotingAktif       CardDetail           `json:"card_voting_aktif"`
+	RecentActivities      []RecentActivityItem `json:"recent_activities"`
 }
 
 // Dashboard alias untuk backwards-compatibility

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/HMIKProject/hmik-corex-backend/internal/entity"
+	"github.com/HMIKProject/hmik-corex-backend/internal/repository"
 	"github.com/HMIKProject/hmik-corex-backend/internal/usecase"
 )
 
@@ -82,6 +83,10 @@ func (m *mockSlotRepo) FindSlotByAnggotaID(idAnggota int64) (*entity.Pengguna, e
 		}
 	}
 	return nil, nil
+}
+
+func (m *mockSlotRepo) ResolveOrgMapping(username string, fullName string) repository.SlotOrgMapping {
+	return repository.GetSlotOrgMapping(username, fullName)
 }
 
 func (m *mockSlotRepo) AssignSlot(idPengguna int64, idAnggota int64, kodeAktivasi string, expiredAt time.Time) error {

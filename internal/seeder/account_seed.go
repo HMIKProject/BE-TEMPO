@@ -8,8 +8,17 @@ import (
 	"gorm.io/gorm"
 )
 
-// SeedAllRoleAccounts menginisialisasi atau memperbarui akun slot jabatan resmi dengan sandi qwerqwer
+// SeedAllRoleAccounts menginisialisasi akun slot jabatan resmi secara aman (tidak menimpa sandi akun yang sudah ada)
 func SeedAllRoleAccounts(db *gorm.DB) error {
+	return seedRoleAccounts(db, false)
+}
+
+// ResetAllRolePasswords menginisialisasi sekaligus mereset seluruh sandi akun slot ke 'qwerqwer' (khusus CLI reset_production)
+func ResetAllRolePasswords(db *gorm.DB) error {
+	return seedRoleAccounts(db, true)
+}
+
+func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 	plainPassword := "qwerqwer"
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(plainPassword), bcrypt.DefaultCost)
 	if err != nil {
@@ -96,18 +105,34 @@ func SeedAllRoleAccounts(db *gorm.DB) error {
 		var existing entity.Pengguna
 		res := db.Where("email = ? OR nama_pengguna = ?", acc.Email, acc.Username).First(&existing)
 		if res.Error == nil {
-			existing.NamaLengkap = acc.Jabatan
-			existing.NamaPengguna = acc.Username
-			existing.Email = acc.Email
-			existing.Sandi = hashStr
-			existing.StatusAktif = true
+			changed := false
+			if existing.NamaLengkap == "" {
+				existing.NamaLengkap = acc.Jabatan
+				changed = true
+			}
+			if existing.NamaPengguna == "" {
+				existing.NamaPengguna = acc.Username
+				changed = true
+			}
+			if existing.Email == "" {
+				existing.Email = acc.Email
+				changed = true
+			}
 			if existing.IdPeran == nil {
 				existing.IdPeran = &defaultRole
+				changed = true
 			}
-			if err := db.Save(&existing).Error; err != nil {
-				log.Printf("❌ [Seeder] Gagal update akun %s: %v", acc.Username, err)
-			} else {
-				log.Printf("✅ [Seeder] Berhasil update akun %s", acc.Username)
+			if overwritePassword {
+				existing.Sandi = hashStr
+				existing.StatusAktif = true
+				changed = true
+			}
+			if changed {
+				if err := db.Save(&existing).Error; err != nil {
+					log.Printf("❌ [Seeder] Gagal update akun %s: %v", acc.Username, err)
+				} else {
+					log.Printf("✅ [Seeder] Berhasil update akun %s", acc.Username)
+				}
 			}
 		} else {
 			newAcc := entity.Pengguna{
@@ -126,6 +151,10 @@ func SeedAllRoleAccounts(db *gorm.DB) error {
 		}
 	}
 
-	log.Println("✅ [Seeder] Seluruh Akun Slot Jabatan HMIK selesai diproses (Password: 'qwerqwer')")
+	if overwritePassword {
+		log.Println("✅ [Seeder] Seluruh Akun Slot Jabatan HMIK direset (Password: 'qwerqwer')")
+	} else {
+		log.Println("✅ [Seeder] Inisialisasi akun slot selesai (akun eksisting & password aman tidak tertimpa)")
+	}
 	return nil
 }

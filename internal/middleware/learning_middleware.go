@@ -54,6 +54,11 @@ func LearningAccessMiddleware() gin.HandlerFunc {
 			c.Set("id_pengguna", idPengguna)
 		}
 		if role, ok := claims["role"].(string); ok {
+			if role == "voter" {
+				c.JSON(http.StatusForbidden, utils.BuildFailResponse("Akses Ditolak: Token bilik suara tidak dapat digunakan untuk mengakses modul pembelajaran.", nil))
+				c.Abort()
+				return
+			}
 			c.Set("role", role)
 		}
 

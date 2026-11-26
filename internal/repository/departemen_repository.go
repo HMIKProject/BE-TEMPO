@@ -20,10 +20,12 @@ func NewDepartemenRepository(db *gorm.DB) DepartemenRepository {
 func (r *departemenRepository) FindAll() ([]entity.Departemen, error) {
 	var depts []entity.Departemen
 	err := r.db.
-		Preload("Divisi").
+		Where("status_aktif = ?", true).
+		Preload("Divisi", "status_aktif = ?", true).
 		Preload("ProgramKerja").
 		Preload("Anggota").
 		Preload("Anggota.Pengguna").
+		Order("id_departemen ASC").
 		Find(&depts).Error
 	return depts, err
 }
