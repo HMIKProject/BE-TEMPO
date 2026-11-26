@@ -18,6 +18,9 @@ import (
 	"gorm.io/gorm/schema"
 )
 
+// AppVersion dapat di-override saat docker build melalui -ldflags "-X main.AppVersion=..."
+var AppVersion = "v20-public-org-structure"
+
 // @title           HMIK CoreX API
 // @version         1.0
 // @description     API Dokumentasi untuk Backend Sistem Himpunan Mahasiswa Ilmu Komputer
@@ -152,7 +155,7 @@ func main() {
 	router.GET("/version", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"app":     "HMIK CoreX Backend",
-			"version": "v20-public-org-structure",
+			"version": AppVersion,
 			"time":    time.Now().UTC().Format(time.RFC3339),
 		})
 	})
