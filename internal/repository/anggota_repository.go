@@ -141,9 +141,20 @@ func (r *anggotaRepository) Update(anggota *entity.Anggota) error {
 	return r.db.Save(anggota).Error
 }
 
-// Delete menghapus entri anggota
+// Delete menghapus entri anggota beserta relasi anaknya secara aman dalam satu transaksi
 func (r *anggotaRepository) Delete(id int64) error {
-	return r.db.Delete(&entity.Anggota{}, id).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("id_anggota = ?", id).Delete(&entity.RiwayatJabatan{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("id_anggota = ?", id).Delete(&entity.KeahlianAnggota{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("id_anggota = ?", id).Delete(&entity.MinatRisetAnggota{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&entity.Anggota{}, id).Error
+	})
 }
 
 // AddRiwayatJabatan mencatat riwayat masa jabatan anggota

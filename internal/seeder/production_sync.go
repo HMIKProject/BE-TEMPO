@@ -45,6 +45,26 @@ func SyncProductionCleanSlate(db *gorm.DB) error {
 	ensureDivisi(db, academyID, "Akademik", "Pendampingan akademik, responsi, dan pengelolaan modul belajar.")
 	ensureDivisi(db, academyID, "Keprofesian", "Pengembangan wawasan karir, seminar profesi, dan persiapan dunia kerja.")
 
+	// Pastikan sisa data QA testing (jika ada) dibersihkan, perbaiki typo deskripsi, dan pastikan Proker HMIK-CoreX tersedia saat Clean Slate
+	_ = db.Exec("DELETE FROM riwayat_jabatan WHERE nim = ?", "105299999").Error
+	_ = db.Exec("DELETE FROM anggota WHERE nim = ?", "105299999").Error
+	_ = db.Exec("UPDATE departemen SET deskripsi = REPLACE(deskripsi, 'dengab', 'dengan') WHERE deskripsi LIKE '%dengab%'").Error
+
+	if ristekID > 0 {
+		var prokerTotal int64
+		db.Model(&entity.ProgramKerja{}).Count(&prokerTotal)
+		if prokerTotal == 0 {
+			_ = db.Create(&entity.ProgramKerja{
+				IdDepartemen: ristekID,
+				NamaProker:   "HMIK-CoreX",
+				Deskripsi:    "Program kerja unggulan: HMIK-CoreX",
+				Foto:         "https://res.cloudinary.com/du9sbnbx9/image/upload/v1791365011/hmik/cp/proker/aibxheziqovxrvtwq0dj.png",
+				Status:       "Mendatang",
+				IsUnggulan:   true,
+			}).Error
+		}
+	}
+
 	if dummyCount == 0 {
 		return nil
 	}

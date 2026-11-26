@@ -51,6 +51,11 @@ func main() {
 		&entity.Anggota{},
 		&entity.Departemen{},
 		&entity.DivisiDepartemen{},
+		&entity.ProgramKerja{},
+		&entity.Keahlian{},
+		&entity.MinatRiset{},
+		&entity.KeahlianAnggota{},
+		&entity.MinatRisetAnggota{},
 		&entity.ModulPembelajaran{},
 		&entity.Pemira{},
 		&entity.Paslon{},
@@ -147,7 +152,7 @@ func main() {
 	router.GET("/version", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"app":     "HMIK CoreX Backend",
-			"version": "v18-rbac-clean-slate",
+			"version": "v19-fix-proker-delete-fk",
 			"time":    time.Now().UTC().Format(time.RFC3339),
 		})
 	})
