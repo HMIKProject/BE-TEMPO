@@ -183,6 +183,18 @@ func TestAdminOrganisasiUsecase(t *testing.T) {
 		t.Errorf("Divisi pada departemen tidak terdaftar: %+v", org.Departemen[0].Divisi)
 	}
 
+	// 3b. Test GetPublicStrukturOrganisasi (NIM disanitasi & hanya aktif)
+	pubOrg, err := uc.GetPublicStrukturOrganisasi()
+	if err != nil {
+		t.Fatalf("Gagal mengambil struktur organisasi publik: %v", err)
+	}
+	if len(pubOrg.BPH) == 0 || pubOrg.BPH[0].Nim != "" {
+		t.Errorf("NIM BPH harus dikosongkan pada endpoint publik: %+v", pubOrg.BPH)
+	}
+	if len(pubOrg.Departemen) != 1 {
+		t.Errorf("Ekspektasi 1 departemen aktif pada publik, dapat: %d", len(pubOrg.Departemen))
+	}
+
 	// 4. Test Update Departemen
 	statusFalse := false
 	updatedDept, err := uc.UpdateDepartemen(dept.IdDepartemen, entity.UpdateDeptRequest{
@@ -218,5 +230,14 @@ func TestAdminOrganisasiUsecase(t *testing.T) {
 	archivedDept, _ := repo.FindDepartemenByID(dept.IdDepartemen)
 	if archivedDept.StatusAktif {
 		t.Errorf("Status aktif departemen harusnya false")
+	}
+
+	// 7. Pastikan departemen terarsip tidak tampil di struktur publik
+	pubAfterArchive, err := uc.GetPublicStrukturOrganisasi()
+	if err != nil {
+		t.Fatalf("Gagal mengambil struktur organisasi publik setelah arsip: %v", err)
+	}
+	if len(pubAfterArchive.Departemen) != 0 {
+		t.Errorf("Departemen terarsip harus tersembunyi di publik, dapat: %d", len(pubAfterArchive.Departemen))
 	}
 }

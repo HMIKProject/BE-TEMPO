@@ -37,6 +37,23 @@ func (h *AdminOrganisasiHandler) GetStrukturOrganisasi(c *gin.Context) {
 	c.JSON(http.StatusOK, utils.BuildSuccessResponse("Struktur organisasi berhasil dimuat", res))
 }
 
+// GetPublicStrukturOrganisasi godoc
+// @Summary      Susunan Struktur Organisasi Publik (BPH, Departemen Aktif, Divisi Aktif)
+// @Description  Mengambil bagan struktur organisasi untuk halaman publik tanpa data sensitif mahasiswa
+// @Tags         Company Profile
+// @Produce      json
+// @Success      200 {object} utils.JSendResponse{data=entity.StrukturOrganisasiResponse}
+// @Failure      500 {object} utils.JSendResponse
+// @Router       /company-profile/organisasi [get]
+func (h *AdminOrganisasiHandler) GetPublicStrukturOrganisasi(c *gin.Context) {
+	res, err := h.orgUsecase.GetPublicStrukturOrganisasi()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.BuildErrorResponse("Gagal mengambil struktur organisasi publik"))
+		return
+	}
+	c.JSON(http.StatusOK, utils.BuildSuccessResponse("Struktur organisasi publik berhasil dimuat", res))
+}
+
 // CreateDepartemen godoc
 // @Summary      Tambah Departemen Baru
 // @Description  Mendaftarkan departemen baru ke dalam bagan himpunan (Khusus BPH)

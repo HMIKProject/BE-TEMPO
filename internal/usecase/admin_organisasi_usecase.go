@@ -10,6 +10,7 @@ import (
 
 type AdminOrganisasiUsecase interface {
 	GetStrukturOrganisasi() (*entity.StrukturOrganisasiResponse, error)
+	GetPublicStrukturOrganisasi() (*entity.StrukturOrganisasiResponse, error)
 	CreateDepartemen(req entity.CreateDeptRequest) (*entity.Departemen, error)
 	UpdateDepartemen(id int64, req entity.UpdateDeptRequest) (*entity.Departemen, error)
 	ArchiveDepartemen(id int64) error
@@ -27,6 +28,47 @@ func NewAdminOrganisasiUsecase(orgRepo repository.OrganisasiRepository) AdminOrg
 
 func (u *adminOrganisasiUsecase) GetStrukturOrganisasi() (*entity.StrukturOrganisasiResponse, error) {
 	return u.orgRepo.GetStrukturOrganisasi()
+}
+
+// GetPublicStrukturOrganisasi mengembalikan struktur aktif tanpa data sensitif (NIM) untuk halaman publik.
+func (u *adminOrganisasiUsecase) GetPublicStrukturOrganisasi() (*entity.StrukturOrganisasiResponse, error) {
+	res, err := u.orgRepo.GetStrukturOrganisasi()
+	if err != nil || res == nil {
+		return res, err
+	}
+
+	bphClean := make([]entity.BPHMemberInfo, 0, len(res.BPH))
+	for _, b := range res.BPH {
+		b.Nim = ""
+		bphClean = append(bphClean, b)
+	}
+
+	deptClean := make([]entity.OrganisasiDeptItem, 0, len(res.Departemen))
+	for _, d := range res.Departemen {
+		if !d.StatusAktif {
+			continue
+		}
+		if d.Kadep != nil {
+			kadepCopy := *d.Kadep
+			kadepCopy.Nim = ""
+			d.Kadep = &kadepCopy
+		}
+		activeDivs := make([]entity.DivisiDepartemen, 0, len(d.Divisi))
+		for _, div := range d.Divisi {
+			if div.StatusAktif {
+				activeDivs = append(activeDivs, div)
+			}
+		}
+		d.Divisi = activeDivs
+		d.TotalDivisi = int64(len(activeDivs))
+		deptClean = append(deptClean, d)
+	}
+
+	return &entity.StrukturOrganisasiResponse{
+		Kabinet:    res.Kabinet,
+		BPH:        bphClean,
+		Departemen: deptClean,
+	}, nil
 }
 
 func (u *adminOrganisasiUsecase) CreateDepartemen(req entity.CreateDeptRequest) (*entity.Departemen, error) {

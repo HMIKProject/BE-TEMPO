@@ -109,6 +109,7 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 
 		// Endpoint untuk halaman tim Company Profile
 		v1.GET("/company-profile/team", anggotaHandler.GetAllAnggota)
+		v1.GET("/company-profile/organisasi", adminOrganisasiHandler.GetPublicStrukturOrganisasi)
 
 		// Endpoint untuk Departemen
 		v1.GET("/departemen", departemenHandler.GetAllDepartemen)
