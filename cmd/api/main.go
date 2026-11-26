@@ -152,7 +152,7 @@ func main() {
 	router.GET("/version", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"app":     "HMIK CoreX Backend",
-			"version": "v19-fix-proker-delete-fk",
+			"version": "v20-public-org-structure",
 			"time":    time.Now().UTC().Format(time.RFC3339),
 		})
 	})
