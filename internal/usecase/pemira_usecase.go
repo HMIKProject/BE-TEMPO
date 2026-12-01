@@ -771,7 +771,7 @@ func (u *pemiraUsecase) PelantikanMPIK(ctx context.Context) (*entity.PelantikanM
 	if strings.TrimSpace(fotoKetua) == "" {
 		fotoKetua = winner.FotoPaslon
 	}
-	ketua, codeKetua, err := u.pemiraRepo.UpsertAnggotaBPH(ctx, winner.NimKetua, winner.NamaKetua, "Ketua Himpunan", angkatanKetua, fotoKetua)
+	ketua, codeKetua, err := u.pemiraRepo.UpsertAnggotaBPH(ctx, winner.NimKetua, winner.NamaKetua, "Ketua Himpunan", angkatanKetua, fotoKetua, pemira.TahunPeriode)
 	if err != nil {
 		return nil, fmt.Errorf("gagal mencatat data Ketua Himpunan baru: %w", err)
 	}
@@ -781,13 +781,13 @@ func (u *pemiraUsecase) PelantikanMPIK(ctx context.Context) (*entity.PelantikanM
 	if strings.TrimSpace(fotoWakil) == "" {
 		fotoWakil = winner.FotoPaslon
 	}
-	wakil, codeWakil, err := u.pemiraRepo.UpsertAnggotaBPH(ctx, winner.NimWakil, winner.NamaWakil, "Wakil Ketua Himpunan", angkatanWakil, fotoWakil)
+	wakil, codeWakil, err := u.pemiraRepo.UpsertAnggotaBPH(ctx, winner.NimWakil, winner.NamaWakil, "Wakil Ketua Himpunan", angkatanWakil, fotoWakil, pemira.TahunPeriode)
 	if err != nil {
 		return nil, fmt.Errorf("gagal mencatat data Wakil Ketua Himpunan baru: %w", err)
 	}
 
 	// 8. Demisionerkan BPH Lama (Ubah status Pengurus lama yang bukan Ketua/Wakil baru menjadi Demisioner)
-	_ = u.pemiraRepo.DemisionerkanPengurusLama(ctx, []string{winner.NimKetua, winner.NimWakil})
+	_ = u.pemiraRepo.DemisionerkanPengurusLama(ctx, []string{strings.TrimSpace(winner.NimKetua), strings.TrimSpace(winner.NimWakil)})
 
 	// 9. Auto-Purge Pemilih & Kotak Suara (Perlindungan Privasi Mahasiswa & Kebersihan Basis Data)
 	if err := u.pemiraRepo.PurgeVotersAndVotes(ctx, pemira.IdPemira); err != nil {

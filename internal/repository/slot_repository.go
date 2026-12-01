@@ -310,6 +310,11 @@ func (r *slotRepository) DemisionerMassal(randomPasswordHash string) (int64, int
 		}
 		totalAkunDireset = resPengguna.RowsAffected
 
+		// 3. Nonaktifkan kabinet aktif agar struktur organisasi masuk ke Masa Transisi PEMIRA
+		if err := tx.Model(&entity.Kabinet{}).Where("is_aktif = ?", true).Update("is_aktif", false).Error; err != nil {
+			return err
+		}
+
 		return nil
 	})
 

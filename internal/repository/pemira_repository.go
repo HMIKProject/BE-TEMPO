@@ -49,7 +49,7 @@ type PemiraRepository interface {
 	// 5. Pelantikan MPIK & Transisi Manajemen Himpunan
 	GetWinningPaslon(ctx context.Context, idPemira int64) (*entity.Paslon, int64, error)
 	PromoteKabinet(ctx context.Context, kabinet *entity.Kabinet) error
-	UpsertAnggotaBPH(ctx context.Context, nim, nama, jabatan string, angkatan int, foto string) (*entity.Anggota, string, error)
+	UpsertAnggotaBPH(ctx context.Context, nim, nama, jabatan string, angkatan int, foto, periode string) (*entity.Anggota, string, error)
 	DemisionerkanPengurusLama(ctx context.Context, exceptNIMs []string) error
 	PurgeVotersAndVotes(ctx context.Context, idPemira int64) error
 }
@@ -383,7 +383,11 @@ func (r *pemiraRepository) PromoteKabinet(ctx context.Context, kabinet *entity.K
 	})
 }
 
-func (r *pemiraRepository) UpsertAnggotaBPH(ctx context.Context, nim, nama, jabatan string, angkatan int, foto string) (*entity.Anggota, string, error) {
+func (r *pemiraRepository) UpsertAnggotaBPH(ctx context.Context, nim, nama, jabatan string, angkatan int, foto, periode string) (*entity.Anggota, string, error) {
+	nim = strings.TrimSpace(nim)
+	nama = strings.TrimSpace(nama)
+	periode = strings.TrimSpace(periode)
+
 	// 1. Cari slot akun resmi sesuai jabatan ("Ketua Himpunan" -> hmik.kahim.01, "Wakil Ketua Himpunan" -> hmik.wakahim.01)
 	var slotPattern string
 	if strings.Contains(strings.ToLower(jabatan), "wakil") {
@@ -438,6 +442,7 @@ func (r *pemiraRepository) UpsertAnggotaBPH(ctx context.Context, nim, nama, jaba
 				Angkatan:     angkatan,
 				Jabatan:      jabatan,
 				Status:       "Pengurus",
+				Periode:      periode,
 				FotoProfil:   foto,
 				PenggunaID:   pID,
 			}
@@ -461,8 +466,8 @@ func (r *pemiraRepository) UpsertAnggotaBPH(ctx context.Context, nim, nama, jaba
 			}).Error
 	}
 
-	// Catat riwayat jabatan lama jika jabatan sebelumnya berbeda
-	if existing.Jabatan != "" && existing.Jabatan != jabatan {
+	// Catat riwayat jabatan lama jika jabatan atau periode sebelumnya berbeda
+	if existing.Jabatan != "" && (existing.Jabatan != jabatan || (periode != "" && existing.Periode != "" && existing.Periode != periode)) {
 		deptName := ""
 		if existing.Departemen != nil {
 			deptName = existing.Departemen.NamaDepartemen
@@ -495,6 +500,9 @@ func (r *pemiraRepository) UpsertAnggotaBPH(ctx context.Context, nim, nama, jaba
 		"id_departemen": nil,
 		"id_divisi":     nil,
 		"diubah_pada":   time.Now(),
+	}
+	if periode != "" {
+		updates["periode"] = periode
 	}
 	if slotPengguna.IdPengguna != 0 {
 		updates["id_pengguna"] = slotPengguna.IdPengguna
