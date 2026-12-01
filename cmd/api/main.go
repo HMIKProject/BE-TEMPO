@@ -19,7 +19,7 @@ import (
 )
 
 // AppVersion dapat di-override saat docker build melalui -ldflags "-X main.AppVersion=..."
-var AppVersion = "v20-public-org-structure"
+var AppVersion = "v21-pemira-cabinet-sync"
 
 // @title           HMIK CoreX API
 // @version         1.0
