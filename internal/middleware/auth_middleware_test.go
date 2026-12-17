@@ -33,6 +33,8 @@ func TestMiddlewareSecurityAndRBAC(t *testing.T) {
 
 	r.GET("/admin-only", AuthMiddleware(), func(c *gin.Context) { c.Status(200) })
 	r.GET("/bph-only", AuthMiddleware(), RequireBPH(), func(c *gin.Context) { c.Status(200) })
+	r.GET("/org-admin", AuthMiddleware(), RequireOrgAdmin(), func(c *gin.Context) { c.Status(200) })
+	r.GET("/pemira-cms", AuthMiddleware(), RequirePemiraAccess(), func(c *gin.Context) { c.Status(200) })
 	r.GET("/modul-admin", AuthMiddleware(), RequireModulAccess(), func(c *gin.Context) { c.Status(200) })
 	r.GET("/learning-public", LearningAccessMiddleware(), func(c *gin.Context) { c.Status(200) })
 
@@ -42,6 +44,7 @@ func TestMiddlewareSecurityAndRBAC(t *testing.T) {
 	role3Tok := signTestJWT(jwt.MapClaims{"id_pengguna": 10, "id_peran": 3, "nama_pengguna": "mhs"})
 	ristekTok := signTestJWT(jwt.MapClaims{"id_pengguna": 11, "id_peran": 2, "nama_pengguna": "hmik.ristek.01"})
 	academyTok := signTestJWT(jwt.MapClaims{"id_pengguna": 12, "id_peran": 2, "nama_pengguna": "hmik.academy.01"})
+	panitiaTok := signTestJWT(jwt.MapClaims{"id_pengguna": 50, "id_peran": 4, "nama_pengguna": "panitia.pemira.01"})
 	superAdminTok := signTestJWT(jwt.MapClaims{"id_pengguna": 1, "id_peran": 1, "nama_pengguna": "hmik.admin"})
 	kahimTok := signTestJWT(jwt.MapClaims{"id_pengguna": 2, "id_peran": 1, "nama_pengguna": "hmik.kahim.01"})
 
@@ -82,5 +85,31 @@ func TestMiddlewareSecurityAndRBAC(t *testing.T) {
 	}
 	if code := runReq(r, "/modul-admin", superAdminTok); code != http.StatusOK {
 		t.Fatalf("hmik.admin on modul admin route: expected 200, got %d", code)
+	}
+
+	// Panitia Pemira (role 4) access boundaries
+	if code := runReq(r, "/admin-only", panitiaTok); code != http.StatusOK {
+		t.Fatalf("panitia pemira (role 4) on admin base route: expected 200, got %d", code)
+	}
+	if code := runReq(r, "/pemira-cms", panitiaTok); code != http.StatusOK {
+		t.Fatalf("panitia pemira (role 4) on pemira cms route: expected 200, got %d", code)
+	}
+	if code := runReq(r, "/bph-only", panitiaTok); code != http.StatusForbidden {
+		t.Fatalf("panitia pemira (role 4) on BPH/voter route: expected 403, got %d", code)
+	}
+	if code := runReq(r, "/org-admin", panitiaTok); code != http.StatusForbidden {
+		t.Fatalf("panitia pemira (role 4) on org admin route: expected 403, got %d", code)
+	}
+	if code := runReq(r, "/modul-admin", panitiaTok); code != http.StatusForbidden {
+		t.Fatalf("panitia pemira (role 4) on modul admin route: expected 403, got %d", code)
+	}
+	if code := runReq(r, "/org-admin", ristekTok); code != http.StatusOK {
+		t.Fatalf("ristek (role 2) on org admin route: expected 200, got %d", code)
+	}
+	if code := runReq(r, "/pemira-cms", ristekTok); code != http.StatusForbidden {
+		t.Fatalf("ristek (role 2) on pemira cms route: expected 403, got %d", code)
+	}
+	if code := runReq(r, "/pemira-cms", kahimTok); code != http.StatusOK {
+		t.Fatalf("kahim (role 1) on pemira cms route: expected 200, got %d", code)
 	}
 }

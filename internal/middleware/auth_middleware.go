@@ -119,8 +119,8 @@ func AuthMiddleware(dbs ...*gorm.DB) gin.HandlerFunc {
 			namaPengguna = userRow.NamaPengguna
 		}
 
-		// Hanya Role 1 (BPH/SuperAdmin) dan Role 2 (Admin Operasional Departemen) yang boleh masuk Admin CMS
-		if idPeran != 1 && idPeran != 2 {
+		// Role 1 (BPH/SuperAdmin), Role 2 (Admin Operasional), dan Role 4 (Panitia Pemira) diizinkan masuk Admin CMS
+		if idPeran != 1 && idPeran != 2 && idPeran != 4 {
 			c.JSON(http.StatusForbidden, utils.BuildFailResponse("Akses Ditolak: Peran akun tidak diizinkan mengakses Admin CMS", nil))
 			c.Abort()
 			return
@@ -133,18 +133,36 @@ func AuthMiddleware(dbs ...*gorm.DB) gin.HandlerFunc {
 	}
 }
 
-// RequireBPH membatasi endpoint sensitif (PEMIRA, Slot Akun, Struktur Organisasi) eksklusif untuk BPH (id_peran = 1)
-func RequireBPH() gin.HandlerFunc {
+func requireRoleIDs(errMsg string, allowedRoles ...int64) gin.HandlerFunc {
+	allowed := make(map[int64]bool, len(allowedRoles))
+	for _, id := range allowedRoles {
+		allowed[id] = true
+	}
 	return func(c *gin.Context) {
 		val, exists := c.Get("id_peran")
 		roleID, ok := claimToInt64(val)
-		if !exists || !ok || roleID != 1 {
-			c.JSON(http.StatusForbidden, utils.BuildFailResponse("Akses Terbatas: Fitur ini hanya dapat diakses oleh pengurus BPH / Super Admin", nil))
+		if !exists || !ok || !allowed[roleID] {
+			c.JSON(http.StatusForbidden, utils.BuildFailResponse(errMsg, nil))
 			c.Abort()
 			return
 		}
 		c.Next()
 	}
+}
+
+// RequireBPH membatasi endpoint sensitif (Data Pemilih, Slot Akun, Pelantikan, Struktur Organisasi) eksklusif untuk BPH (id_peran = 1)
+func RequireBPH() gin.HandlerFunc {
+	return requireRoleIDs("Akses Terbatas: Fitur ini hanya dapat diakses oleh pengurus BPH / Super Admin", 1)
+}
+
+// RequireOrgAdmin membatasi Dashboard, BIA, Proker, dan Struktur Organisasi untuk pengurus organisasi (id_peran = 1 atau 2)
+func RequireOrgAdmin() gin.HandlerFunc {
+	return requireRoleIDs("Akses Terbatas: Fitur ini hanya dapat diakses oleh pengurus organisasi HMIK", 1, 2)
+}
+
+// RequirePemiraAccess membatasi CMS Voting (statistik, kandidat, pengaturan) untuk BPH (1) dan Panitia Pemira (4)
+func RequirePemiraAccess() gin.HandlerFunc {
+	return requireRoleIDs("Akses Terbatas: CMS Voting hanya dapat diakses oleh BPH atau Panitia Pemira", 1, 4)
 }
 
 // RequireModulAccess membatasi Manajemen Modul khusus untuk Departemen Academy UP dan akun Super Admin (hmik.admin)

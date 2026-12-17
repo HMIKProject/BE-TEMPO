@@ -175,6 +175,9 @@ func (u *authUsecase) resolveProfileInfo(pengguna *entity.Pengguna) (displayName
 		displayName = pengguna.NamaPengguna
 	}
 	role = "Administrator"
+	if pengguna.IdPeran != nil && *pengguna.IdPeran == 4 {
+		role = "Panitia Pemira"
+	}
 	foto = pengguna.FotoPengguna
 
 	if u.slotRepo != nil {

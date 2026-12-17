@@ -26,12 +26,20 @@ func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 	}
 	hashStr := string(hashedPassword)
 
+	pemiraPassword := "pemira2026"
+	pemiraHashedPassword, err := bcrypt.GenerateFromPassword([]byte(pemiraPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	pemiraHashStr := string(pemiraHashedPassword)
+
 	// Pastikan master roles tersedia di database
 	_ = db.Exec(`
 		INSERT INTO roles (id_role, nama_role, deskripsi) VALUES
 		(1, 'BPH (Super Administrator)', 'Akses penuh seluruh fitur admin dan tata kelola himpunan'),
 		(2, 'Admin Operasional', 'Akses operasional harian Buku Induk Anggota dan Program Kerja'),
-		(3, 'Pengurus / Anggota', 'Akses pengguna umum modul pembelajaran')
+		(3, 'Pengurus / Anggota', 'Akses pengguna umum modul pembelajaran'),
+		(4, 'Panitia Pemira', 'Akses terbatas hanya ke CMS Voting tanpa akses Data Pemilih')
 		ON CONFLICT (id_role) DO UPDATE SET nama_role = EXCLUDED.nama_role, deskripsi = EXCLUDED.deskripsi;
 	`).Error
 
@@ -92,14 +100,25 @@ func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 		{"hmik.academy.akademik.02", "hmik.academy.akademik.02@hmik.com", "Anggota Divisi Akademik"},
 		{"hmik.academy.keprofesian.01", "hmik.academy.keprofesian.01@hmik.com", "Ketua Divisi Keprofesian"},
 		{"hmik.academy.keprofesian.02", "hmik.academy.keprofesian.02@hmik.com", "Anggota Divisi Keprofesian"},
+
+		// 8. Panitia Pemira (5 Akun Terpisah di luar slot kabinet dengan akses CMS Voting saja)
+		{"panitia.pemira.01", "panitia.pemira.01@hmik.com", "Panitia Pemira 01"},
+		{"panitia.pemira.02", "panitia.pemira.02@hmik.com", "Panitia Pemira 02"},
+		{"panitia.pemira.03", "panitia.pemira.03@hmik.com", "Panitia Pemira 03"},
+		{"panitia.pemira.04", "panitia.pemira.04@hmik.com", "Panitia Pemira 04"},
+		{"panitia.pemira.05", "panitia.pemira.05@hmik.com", "Panitia Pemira 05"},
 	}
 
 	for _, acc := range accounts {
 		defaultRole := int64(2)
+		accountHash := hashStr
 		if acc.Username == "hmik.admin" || acc.Username == "hmik.kahim.01" || acc.Username == "hmik.wakahim.01" ||
 			acc.Username == "hmik.sekretaris.01" || acc.Username == "hmik.sekretaris.02" ||
 			acc.Username == "hmik.bendahara.01" || acc.Username == "hmik.bendahara.02" {
 			defaultRole = int64(1)
+		} else if len(acc.Username) >= 15 && acc.Username[:15] == "panitia.pemira." {
+			defaultRole = int64(4)
+			accountHash = pemiraHashStr
 		}
 
 		var existing entity.Pengguna
@@ -123,7 +142,7 @@ func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 				changed = true
 			}
 			if overwritePassword {
-				existing.Sandi = hashStr
+				existing.Sandi = accountHash
 				existing.StatusAktif = true
 				changed = true
 			}
@@ -139,7 +158,7 @@ func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 				NamaLengkap:  acc.Jabatan,
 				NamaPengguna: acc.Username,
 				Email:        acc.Email,
-				Sandi:        hashStr,
+				Sandi:        accountHash,
 				StatusAktif:  true,
 				IdPeran:      &defaultRole,
 			}
@@ -152,7 +171,7 @@ func seedRoleAccounts(db *gorm.DB, overwritePassword bool) error {
 	}
 
 	if overwritePassword {
-		log.Println("✅ [Seeder] Seluruh Akun Slot Jabatan HMIK direset (Password: 'qwerqwer')")
+		log.Println("✅ [Seeder] Seluruh Akun Slot Jabatan HMIK direset (Slot: 'qwerqwer', Panitia Pemira: 'pemira2026')")
 	} else {
 		log.Println("✅ [Seeder] Inisialisasi akun slot selesai (akun eksisting & password aman tidak tertimpa)")
 	}

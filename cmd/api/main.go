@@ -19,7 +19,7 @@ import (
 )
 
 // AppVersion dapat di-override saat docker build melalui -ldflags "-X main.AppVersion=..."
-var AppVersion = "v21-pemira-cabinet-sync"
+var AppVersion = "v22-panitia-pemira-rbac"
 
 // @title           HMIK CoreX API
 // @version         1.0
@@ -118,6 +118,9 @@ func main() {
 	// 3. Konfigurasi Middleware CORS Terproteksi (Sesuai Panduan HMIK_note)
 	router.Use(cors.New(cors.Config{
 		AllowOriginFunc: func(origin string) bool {
+			if os.Getenv("GIN_MODE") != "release" && (strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "http://127.0.0.1:")) {
+				return true
+			}
 			if origin == "http://localhost:5173" || origin == "http://localhost:3000" || origin == "https://hmik.kampus.ac.id" {
 				return true
 			}

@@ -130,45 +130,46 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 			adminGroup.GET("/me", authHandler.GetMe)
 
 			dashboardGroup := adminGroup.Group("/dashboard")
+			dashboardGroup.Use(middleware.RequireOrgAdmin())
 			{
 				dashboardGroup.GET("/stats", dashboardHandler.GetDashboardStats)
 			}
 
-			// Pemira Monitoring & Management (Eksklusif BPH)
+			// Pemira Monitoring & Management (BPH & Panitia Pemira; Data Pemilih & Pelantikan eksklusif BPH)
 			adminPemiraGroup := adminGroup.Group("/pemira")
-			adminPemiraGroup.Use(middleware.RequireBPH())
 			{
-				adminPemiraGroup.GET("/stats", pemiraHandler.GetElectionStats)
-				adminPemiraGroup.GET("/chart", pemiraHandler.GetElectionChart)
-				adminPemiraGroup.GET("/pemilih", pemiraHandler.GetVoters)
-				adminPemiraGroup.POST("/pemilih/:id/reset", pemiraHandler.ResetVoter)
-				adminPemiraGroup.POST("/reset-kotak-suara", pemiraHandler.ResetKotakSuara)
+				// Statistik, Grafik, Manajemen Paslon, dan Pengaturan Acara (BPH + Panitia Pemira)
+				adminPemiraGroup.GET("/stats", middleware.RequirePemiraAccess(), pemiraHandler.GetElectionStats)
+				adminPemiraGroup.GET("/chart", middleware.RequirePemiraAccess(), pemiraHandler.GetElectionChart)
+				adminPemiraGroup.GET("/kandidat", middleware.RequirePemiraAccess(), pemiraHandler.GetCandidatesAdmin)
+				adminPemiraGroup.POST("/kandidat", middleware.RequirePemiraAccess(), pemiraHandler.CreateCandidate)
+				adminPemiraGroup.PUT("/kandidat/:id", middleware.RequirePemiraAccess(), pemiraHandler.UpdateCandidate)
+				adminPemiraGroup.DELETE("/kandidat/:id", middleware.RequirePemiraAccess(), pemiraHandler.DeleteCandidate)
+				adminPemiraGroup.GET("/settings", middleware.RequirePemiraAccess(), pemiraHandler.GetElectionSettings)
+				adminPemiraGroup.PUT("/settings", middleware.RequirePemiraAccess(), pemiraHandler.UpdateElectionSchedule)
+				adminPemiraGroup.POST("/status", middleware.RequirePemiraAccess(), pemiraHandler.UpdateElectionStatus)
+				adminPemiraGroup.POST("/new-period", middleware.RequirePemiraAccess(), pemiraHandler.CreateNewPeriod)
 
-				// Manajemen Paslon (Kandidat) CRUD
-				adminPemiraGroup.GET("/kandidat", pemiraHandler.GetCandidatesAdmin)
-				adminPemiraGroup.POST("/kandidat", pemiraHandler.CreateCandidate)
-				adminPemiraGroup.PUT("/kandidat/:id", pemiraHandler.UpdateCandidate)
-				adminPemiraGroup.DELETE("/kandidat/:id", pemiraHandler.DeleteCandidate)
-
-				// Pengaturan Acara & Status Trigger
-				adminPemiraGroup.GET("/settings", pemiraHandler.GetElectionSettings)
-				adminPemiraGroup.PUT("/settings", pemiraHandler.UpdateElectionSchedule)
-				adminPemiraGroup.POST("/status", pemiraHandler.UpdateElectionStatus)
-
-				// Pelantikan MPIK & Transisi Manajemen Himpunan
-				adminPemiraGroup.POST("/pelantikan-mpik", pemiraHandler.PelantikanMPIK)
-				adminPemiraGroup.POST("/new-period", pemiraHandler.CreateNewPeriod)
+				// Data Pemilih, Reset Suara, dan Pelantikan MPIK (Eksklusif BPH — tersembunyi dari Panitia Pemira)
+				adminPemiraGroup.GET("/pemilih", middleware.RequireBPH(), pemiraHandler.GetVoters)
+				adminPemiraGroup.POST("/pemilih/:id/reset", middleware.RequireBPH(), pemiraHandler.ResetVoter)
+				adminPemiraGroup.POST("/reset-kotak-suara", middleware.RequireBPH(), pemiraHandler.ResetKotakSuara)
+				adminPemiraGroup.POST("/pelantikan-mpik", middleware.RequireBPH(), pemiraHandler.PelantikanMPIK)
 			}
 
 			// Endpoint unggah file gambar admin
 			adminGroup.POST("/upload", uploadHandler.UploadImage)
 
-			// Buku Induk Anggota (BIA)
-			adminGroup.GET("/anggota", adminBIAHandler.GetAnggotaList)
-			adminGroup.GET("/anggota/:id", adminBIAHandler.GetAnggotaByID)
-			adminGroup.POST("/anggota", adminBIAHandler.CreateAnggota)
-			adminGroup.PUT("/anggota/:id", adminBIAHandler.UpdateAnggota)
-			adminGroup.DELETE("/anggota/:id", adminBIAHandler.DeleteAnggota)
+			// Buku Induk Anggota (BIA) (Khusus Pengurus Organisasi)
+			anggotaGroup := adminGroup.Group("/anggota")
+			anggotaGroup.Use(middleware.RequireOrgAdmin())
+			{
+				anggotaGroup.GET("", adminBIAHandler.GetAnggotaList)
+				anggotaGroup.GET("/:id", adminBIAHandler.GetAnggotaByID)
+				anggotaGroup.POST("", adminBIAHandler.CreateAnggota)
+				anggotaGroup.PUT("/:id", adminBIAHandler.UpdateAnggota)
+				anggotaGroup.DELETE("/:id", adminBIAHandler.DeleteAnggota)
+			}
 
 			// Slot Akun Pinjam Pakai (Eksklusif BPH)
 			akunGroup := adminGroup.Group("/akun")
@@ -183,7 +184,7 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 			}
 
 			// Struktur Organisasi & Departemen (Baca terbuka untuk dropdown Proker/BIA; Ubah eksklusif BPH)
-			adminGroup.GET("/organisasi", adminOrganisasiHandler.GetStrukturOrganisasi)
+			adminGroup.GET("/organisasi", middleware.RequireOrgAdmin(), adminOrganisasiHandler.GetStrukturOrganisasi)
 			adminGroup.POST("/departemen", middleware.RequireBPH(), adminOrganisasiHandler.CreateDepartemen)
 			adminGroup.PUT("/departemen/:id", middleware.RequireBPH(), adminOrganisasiHandler.UpdateDepartemen)
 			adminGroup.DELETE("/departemen/:id", middleware.RequireBPH(), adminOrganisasiHandler.ArchiveDepartemen)
@@ -192,6 +193,7 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 
 			// Program Kerja Departemen & Divisi (Admin CMS)
 			prokerGroup := adminGroup.Group("/program-kerja")
+			prokerGroup.Use(middleware.RequireOrgAdmin())
 			{
 				prokerGroup.GET("", prokerHandler.GetAllProgramKerja)
 				prokerGroup.GET("/:id", prokerHandler.GetByID)
@@ -220,7 +222,7 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 
 		// Rute Kompatibilitas Khusus Dashboard Admin (Terproteksi Middleware JWT)
 		dashboardAdminGroup := v1.Group("/dashboard-admin-halaman-utama")
-		dashboardAdminGroup.Use(middleware.AuthMiddleware(db))
+		dashboardAdminGroup.Use(middleware.AuthMiddleware(db), middleware.RequireOrgAdmin())
 		{
 			dashboardAdminGroup.GET("/ringkasan", dashboardHandler.GetDashboardStats)
 			dashboardAdminGroup.GET("/total-anggota-aktif", dashboardHandler.GetTotalAnggotaAktif)
@@ -230,6 +232,6 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 		}
 
 		// Alias untuk fleksibilitas (Terproteksi Middleware JWT)
-		v1.GET("/dashboard", middleware.AuthMiddleware(db), dashboardHandler.GetDashboardStats)
+		v1.GET("/dashboard", middleware.AuthMiddleware(db), middleware.RequireOrgAdmin(), dashboardHandler.GetDashboardStats)
 	}
 }

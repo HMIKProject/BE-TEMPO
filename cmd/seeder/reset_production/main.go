@@ -38,8 +38,8 @@ func main() {
 		log.Println("✅ Tabel anggota & riwayat_jabatan berhasil dibersihkan (TRUNCATE)")
 	}
 
-	// 2. Bersihkan akun dummy mahasiswa (non-slot)
-	if err := db.Exec("DELETE FROM pengguna WHERE email NOT LIKE 'hmik.%@hmik.com' AND email != 'hmik.up@gmail.com';").Error; err != nil {
+	// 2. Bersihkan akun dummy mahasiswa (non-slot & non-panitia)
+	if err := db.Exec("DELETE FROM pengguna WHERE email NOT LIKE 'hmik.%@hmik.com' AND email != 'hmik.up@gmail.com' AND email NOT LIKE 'panitia.pemira.%@hmik.com';").Error; err != nil {
 		log.Printf("Gagal hapus akun non-slot: %v", err)
 	} else {
 		log.Println("✅ Akun non-slot (dummy mahasiswa) berhasil dihapus")
